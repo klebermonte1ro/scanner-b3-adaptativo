@@ -1,0 +1,46 @@
+name: Scanner B3 Adaptativo v2.0
+
+on:
+  schedule:
+    - cron: "*/5 13-19 * * 1-5"
+    - cron: "0,5 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      forcar_execucao:
+        description: "Rodar mesmo fora do horário do pregão (1 = sim, 0 = não)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+
+jobs:
+  executar-scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código e dados persistidos
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependências
+        run: pip install -q yfinance pandas numpy requests
+
+      - name: Rodar Scanner B3 v2.0
+        env:
+          TOKEN_BOT: ${{ secrets.TOKEN_BOT }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          FORCAR_EXECUCAO: ${{ github.event.inputs.forcar_execucao || '0' }}
+        run: python scanner_b3_v2.py
+
+      - name: Salvar diário, controle de alertas e painel HTML
+        run: |
+          git config user.name "scanner-b3-bot"
+          git config user.email "scanner-b3-bot@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || git commit -m "Atualiza scanner B3 ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git pull --rebase origin main
+          git push
