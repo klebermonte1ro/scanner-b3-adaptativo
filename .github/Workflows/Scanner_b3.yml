@@ -34,7 +34,7 @@ jobs:
           TOKEN_BOT: ${{ secrets.TOKEN_BOT }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           FORCAR_EXECUCAO: ${{ github.event.inputs.forcar_execucao || '0' }}
-        run: python scanner_b3_v2.py
+        run: python Scanner_b3_v2.py
 
       - name: Salvar diário, controle de alertas e painel HTML
         run: |
@@ -44,3 +44,4 @@ jobs:
           git diff --staged --quiet || git commit -m "Atualiza scanner B3 ($(date -u +'%Y-%m-%d %H:%M UTC'))"
           git pull --rebase origin main
           git push
+          
