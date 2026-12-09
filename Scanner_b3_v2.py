@@ -30,6 +30,62 @@ TOKEN_BOT = os.environ.get("TOKEN_BOT", "").strip()
 CHAT_ID = os.environ.get("CHAT_ID", "").strip()
 FORCAR_EXECUCAO = os.environ.get("FORCAR_EXECUCAO", "0").strip() == "1"
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+try:
+    import pandas_market_calendars as mcal
+except ImportError:
+    mcal = None
+
+# Dias sem sessão de negociação na B3 em 2026 (feriados nacionais e vésperas sem pregão)
+FERIADOS_B3_2026 = {
+    "2026-01-01",  # Confraternização Universal
+    "2026-02-16",  # Carnaval
+    "2026-02-17",  # Carnaval
+    "2026-04-03",  # Sexta-feira Santa
+    "2026-04-21",  # Tiradentes
+    "2026-05-01",  # Dia do Trabalho
+    "2026-06-04",  # Corpus Christi
+    "2026-09-07",  # Independência do Brasil
+    "2026-10-12",  # Nossa Senhora de Aparecida
+    "2026-11-02",  # Finados
+    "2026-11-20",  # Dia Nacional de Zumbi e Consciência Negra
+    "2026-12-24",  # Véspera de Natal (sem sessão de negociação na B3)
+    "2026-12-25",  # Natal
+    "2026-12-31",  # Véspera de Ano Novo (sem sessão de negociação na B3)
+}
+
+
+def dia_tem_pregao_b3(data_ref=None):
+    tz_br = ZoneInfo("America/Sao_Paulo")
+    data_str = (
+        datetime.now(tz_br).strftime("%Y-%m-%d")
+        if data_ref is None
+        else data_ref.strftime("%Y-%m-%d")
+    )
+
+    # Fins de semana nunca têm pregão
+    dt_obj = datetime.strptime(data_str, "%Y-%m-%d")
+    if dt_obj.weekday() >= 5:
+        return False
+
+    if mcal is not None:
+        for nome_cal in ("B3", "BMF"):
+            try:
+                cal = mcal.get_calendar(nome_cal)
+                dias_uteis = cal.valid_days(start_date=data_str, end_date=data_str)
+                return len(dias_uteis) > 0
+            except Exception:
+                continue
+
+    return data_str not in FERIADOS_B3_2026
+
+
+def deve_executar_scanner(forcar_execucao=0):
+    if int(forcar_execucao) == 1:
+        return True
+    return dia_tem_pregao_b3()
 
 def dentro_janela_pregao(agora_brt: datetime) -> bool:
     if FORCAR_EXECUCAO:
